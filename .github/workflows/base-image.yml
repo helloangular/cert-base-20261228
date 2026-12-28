@@ -27,7 +27,10 @@ jobs:
           docker build --pull --no-cache --provenance=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "build=$TAG" -t "$I:$TAG" .
           docker push -q "$I:$TAG"
           D=$(docker inspect -f '{{index .RepoDigests 0}}' "$I:$TAG"); D=${D#*@}
-          python3 provenance.py p.json
+          # The build record names the image this one is built on: the digest that the Dockerfile's only FROM line pins.
+          [ "$(grep -ciE '^[[:space:]]*FROM[[:space:]]' Dockerfile)" = 1 ]
+          B=$(sed -nE 's/^FROM [^ ]+@(sha256:[0-9a-f]{64})$/\1/p' Dockerfile); [ -n "$B" ]
+          python3 provenance.py p.json "$B"
           cosign sign --yes "$I@$D"
           cosign attest --yes --type https://slsa.dev/provenance/v1 --predicate p.json "$I@$D"
           ID="$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"; ISS=https://token.actions.githubusercontent.com
